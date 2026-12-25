@@ -1,0 +1,116 @@
+/// Reads the pictures of `.ico` and `.cur` files and gives them as RGBA, 8 bits each.
+namespace ico
+
+@derive(Eq, Show)
+pub enum Error {
+    /// It is not an icon, or it is damaged.
+    Malformed
+    /// The picture is of a kind that icons don't have.
+    Unsupported
+}
+
+/// A picture of the file, as its directory tells it.
+@derive(Copy, Eq, Show)
+pub struct Entry {
+    pub w: u64
+    pub h: u64
+    /// The bits of each point; 0 when the file doesn't say it.
+    pub bits: u64
+    /// It is kept as a PNG.
+    pub png: bool
+    /// The point of a cursor that clicks.
+    pub hot: Option<(u64, u64)>
+    at: u64
+    len: u64
+}
+
+/// `pixels` has four bytes for each point, by rows from the top: red, green, blue and alpha. The
+/// colours are not multiplied by the alpha.
+pub struct Picture {
+    pub w: u64
+    pub h: u64
+    pub pixels: Vec<u8>
+}
+
+/// Whether `bytes` start as an icon or a cursor does.
+pub fn is_ico(bytes: [u8]) -> bool {
+    bytes.len >= 22 && low(bytes, 0, 2) == 0 && (bytes[2] == 1 || bytes[2] == 2) && bytes[3] == 0 && low(bytes, 4, 2) > 0 && bytes[9] == 0
+}
+
+/// The pictures of the file, in its order. Those that are outside of it are left out.
+pub fn entries(bytes: [u8]) -> Vec<Entry> fails { Error } {
+    if !is_ico(bytes) { fail .Malformed }
+    let out: Vec<Entry> = []
+    for i in 0..low(bytes, 4, 2) {
+        let e = 6 + i * 16
+        if e + 16 > bytes.len { break }
+        let len = low(bytes, e + 8, 4)
+        let at = low(bytes, e + 12, 4)
+        if at >= bytes.len || len < 16 { continue }
+        // The last one may say more than there is.
+        len = std.num.min(len, bytes.len - at)
+        let w = low(bytes, e, 1)
+        let h = low(bytes, e + 1, 1)
+        let one = Entry {
+            w: if w == 0 { 256 } else { w }, h: if h == 0 { 256 } else { h }
+            bits: if bytes[2] == 1 { low(bytes, e + 6, 2) } else { 0 }
+            png: is_png(bytes[at..at + len])
+            hot: if bytes[2] == 2 { .Some((low(bytes, e + 4, 2), low(bytes, e + 6, 2))) } else { .None }
+            at, len
+        }
+        // The size of the directory is a hint: that of the picture is what counts.
+        if one.png && len >= 24 {
+            one.w = high(bytes, at + 16)
+            one.h = high(bytes, at + 20)
+        } else if low(bytes, at, 4) >= 40 && len >= 40 {
+            one.w = low(bytes, at + 4, 4)
+            one.h = low(bytes, at + 8, 4) / 2
+            one.bits = low(bytes, at + 14, 2)
+        }
+        out.push(one)
+    }
+    if out.is_empty() { fail .Malformed }
+    out
+}
+
+/// The one to show at `side` points: the smallest that is not smaller, or the largest; of those of a
+/// size, the one with more colours.
+pub fn best(list: Vec<Entry>, side: u64) -> Option<Entry> {
+    let out: Option<Entry> = .None
+    for one in list {
+        let .Some(was) = out else {
+            out = .Some(one)
+            continue
+        }
+        let better = if one.w == was.w { one.bits > was.bits } else if was.w >= side { one.w >= side && one.w < was.w } else { one.w > was.w }
+        if better { out = .Some(one) }
+    }
+    out
+}
+
+/// The largest picture of a file.
+pub fn decode(bytes: [u8]) -> Picture fails { Error } {
+    let .Some(one) = best(entries(bytes)?, 0xffffffff) else { fail .Malformed }
+    decode_entry(bytes, one)?
+}
+
+/// One of the `entries` of `bytes`.
+pub fn decode_entry(bytes: [u8], one: Entry) -> Picture fails { Error } {
+    if one.at > bytes.len || one.len > bytes.len - one.at { fail .Malformed }
+    let data = bytes[one.at..one.at + one.len]
+    if !one.png { return dib(data)? }
+    let got = image.decode(data, image.Caps.default()) catch { _ => fail .Malformed }
+    Picture { w: got.w.to_u64(), h: got.h.to_u64(), pixels: move got.pixels }
+}
+
+fn is_png(data: [u8]) -> bool { data.len > 8 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G' }
+
+/// The number of `n` bytes at `at`, the lowest first; 0 past the end.
+fn low(data: [u8], at: u64, n: u64) -> u64 {
+    if at > data.len || n > data.len - at { return 0 }
+    let out: u64 = 0
+    for k in 0..n { out = out << 8 | data[at + n - 1 - k].to_u64() }
+    out
+}
+
+fn high(data: [u8], at: u64) -> u64 { data[at].to_u64() << 24 | data[at + 1].to_u64() << 16 | data[at + 2].to_u64() << 8 | data[at + 3].to_u64() }

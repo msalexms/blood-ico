@@ -1,0 +1,67 @@
+namespace ico
+
+fn sum(bytes: Vec<u8>) -> u64 {
+    let h: u64 = 0xcbf29ce484222325
+    for one in bytes { h = (h ^ one.to_u64()).wrapping_mul(0x100000001b3) }
+    h
+}
+
+fn read(name: str) -> Vec<u8> needs { std.sys.Fs } { try { std.sys.Fs.read("fixtures/$name")? } catch { _ => Vec.new() } }
+
+test "every icon has its points" {
+    provide { std.sys.Host } {
+        // Each line has: NAME W H FNV
+        let text = std.text.from_utf8_lossy(read("expected.txt").view_of())
+        let told = ""
+        let seen: u64 = 0
+        for line in text.lines() {
+            let part: Vec<str> = []
+            for one in line.split(" ") { part.push(one.clone()) }
+            if part.len() != 4 { continue }
+            seen += 1
+            let bytes = read(part[0])
+            let got: Result<Picture, Error> = try { .Ok(decode(bytes.view_of())?) } catch { e => .Err(e) }
+            match got {
+                .Err(e) => told.push("${part[0]}: $e; ")
+                .Ok(p) => if "${p.w} ${p.h}" != "${part[1]} ${part[2]}" || sum(p.pixels) != (std.num.parse_u64_radix(part[3], 16) catch { _ => 0 }) { told.push("${part[0]}: ${p.w} x ${p.h}, other points; ") }
+            }
+        }
+        assert told == "" && seen == 10
+    }
+}
+
+test "the entries, and the best one for a size" {
+    provide { std.sys.Host } {
+        let bytes = read("many.ico")
+        let list = entries(bytes.view_of())?
+        assert list.len() == 4 && list[3].w == 256 && list[3].png
+        let .Some(a) = best(list, 20) else { assert false }
+        let .Some(b) = best(list, 48) else { assert false }
+        let .Some(c) = best(list, 900) else { assert false }
+        assert a.w == 32 && b.w == 48 && c.w == 256
+        assert decode_entry(bytes.view_of(), a)?.pixels.len() == 32 * 32 * 4
+        let arrow = read("arrow.cur")
+        let first = entries(arrow.view_of())?[0]
+        assert first.hot == .Some((5, 9)) && first.bits == 24
+    }
+}
+
+test "damaged files never break it" {
+    provide { std.sys.Host } {
+        assert !is_ico(b"") && !is_ico(b"\x00\x00\x01\x00")
+        let seed: u64 = 5
+        for name in ["pal1.ico", "pal8.ico", "rgb565.ico", "rgba32.ico", "arrow.cur", "many.ico"] {
+            let good = read(name)
+            for turn in 0..200 {
+                let bytes = good.clone()
+                if turn < 40 { bytes.truncate(good.len() * turn / 40) } else {
+                    for _ in 0..3 {
+                        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+                        bytes[(seed >> 33) % std.num.min(80, good.len())] = (seed >> 20 & 255).to_u8()
+                    }
+                }
+                let _ = try { decode(bytes.view_of())?.w } catch { _ => 0 }
+            }
+        }
+    }
+}

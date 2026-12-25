@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="blood-ico: Windows icons and cursors to RGBA">
+  <defs>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#fff" stroke-opacity=".045"/></pattern>
+    <radialGradient id="glow" cx="1010" cy="150" r="430" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d3202f" stop-opacity=".34"/><stop offset="1" stop-color="#d3202f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="300" rx="20" fill="#0c0b0d"/>
+  <rect width="1200" height="300" rx="20" fill="url(#grid)"/>
+  <rect width="1200" height="300" rx="20" fill="url(#glow)"/>
+  <rect x="72" y="86" width="34" height="5" rx="2.5" fill="#e5383f"/>
+  <text x="70" y="166" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="64" font-weight="700" fill="#f6f3f3"><tspan fill="#e5383f">blood-</tspan>ico</text>
+  <text x="72" y="214" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" fill="#b9b2b4">Windows icons and cursors to RGBA</text>
+  <g transform="translate(930 70)" fill="none" stroke="#f6f3f3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<rect x="14" y="26" width="76" height="76" rx="10"/><rect x="100" y="56" width="46" height="46" rx="7"/>
+    <rect x="66" y="112" width="24" height="24" rx="5" stroke="#e5383f"/><path d="M34 64h36M52 46v36" stroke="#e5383f"/>
+  </g>
+</svg>
