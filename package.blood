@@ -1,7 +1,7 @@
 /// Windows icons and cursors to RGBA, in Blood: every depth, masks, and entries stored as PNG.
 Package {
     name: "ico"
-    version: "0.1.1"
+    version: "0.1.3"
     src: "."
     deps: [Dep { name: "image", source: .Blood }]
 }

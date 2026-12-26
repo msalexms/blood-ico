@@ -65,3 +65,18 @@ test "damaged files never break it" {
         }
     }
 }
+
+test "an icon written by .NET has 255 in the reserved byte" {
+    provide { std.sys.Host } {
+        let n: u64 = 0
+        for e in std.sys.Fs.list("fixtures")? {
+            if !e.name.ends_with(".ico") { continue }
+            let b = std.sys.Fs.read("fixtures/${e.name}")?
+            if !is_ico(b.view_of()) { continue }
+            n += 1
+            b[9] = 255
+            assert is_ico(b.view_of()) && entries(b.view_of())?.len() > 0
+        }
+        assert n > 0
+    }
+}
